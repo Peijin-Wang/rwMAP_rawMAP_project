@@ -1,4 +1,4 @@
-# THE rwMAP and rawMAP PAPER
+# The rwMAP and rawMAP Paper
 # Evaluate sensitivity to gamma (wR threshold) in rMAP prior
 #
 # 2026-3-7

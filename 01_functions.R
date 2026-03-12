@@ -1,4 +1,4 @@
-# THE rwMAP and rawMAP PAPER
+# The rwMAP and rawMAP Paper
 # Core functions: data generation, Bayesian borrowing models and output summaries.
 # Called by 01_one_iter.R during simulation.
 #

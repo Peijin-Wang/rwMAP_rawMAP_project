@@ -1,9 +1,9 @@
-# THE rwMAP and rawMAP PAPER
-# Save JAGS model
+# The rwMAP and rawMAP Paper
+# Create JAGS code
 #
 # 2026-3-7
 
-setwd("/hpc/home/pw134/aim1/20251007")
+# setwd("/hpc/home/pw134/aim1/20251007")
 
 # no borrowing ####
 cat("model {

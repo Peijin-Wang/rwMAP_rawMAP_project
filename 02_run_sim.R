@@ -1,4 +1,4 @@
-# THE rwMAP and rawMAP PAPER
+# The rwMAP and rawMAP Paper
 # Main simulation runner
 #
 # 2026-3-7
@@ -10,8 +10,8 @@ library(tidyverse)
 library(dplyr)
 
 # ---- Parallel setup ---
-cluster <- 50 # number of parallel workers
-nsim    <- 10 # simulations per worker per job
+cluster <- 25 # number of parallel workers
+nsim    <- 4  # simulations per worker per job
 cl <- makeCluster(cluster)
 registerDoParallel(cl)
 getDoParWorkers()

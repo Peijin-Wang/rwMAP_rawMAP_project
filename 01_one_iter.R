@@ -1,4 +1,4 @@
-# THE rwMAP and rawMAP PAPER
+# The rwMAP and rawMAP Paper
 # Single-iteration wrappers: each function runs one simulation replicate for a given parameter scenario and returns structured output.
 # Called in parallel by 02_run_sim.R and 02_run_gamma.R.
 #

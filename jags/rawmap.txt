@@ -1,0 +1,27 @@
+model {
+    # likelihood
+    for(i in 1:n) {
+      y[i] ~ dnorm(mu[i], prec_y)
+      mu[i] <- inprod(X[i,1:p], beta[1:p])
+    }
+    
+    # prior
+    ## rawMAP prior for intercept
+    mix_rmap ~ dcat(prob_rmap[])
+    for(j in 1:d_rmap){ prob_rmap[j] <- rmap[1,j]}
+    b0_rmap ~ dnorm(rmap[2, mix_rmap], (1/rmap[3, mix_rmap])^2)
+    
+    mix_rwmap ~ dcat(prob_rwmap[])
+    for(j in 1:d_rwmap){ prob_rwmap[j] <- rwmap[1,j]}
+    b0_rwmap ~ dnorm(rwmap[2, mix_rwmap], (1/rwmap[3,mix_rwmap])^2)
+      
+    delta ~ dbern(delta_p)
+    beta[1] <- delta*b0_rmap + (1-delta)*b0_rwmap
+      
+    ## vague prior for other coefficients
+    for(j in 2:p) { beta[j] ~ dnorm(0, 0.0001)}
+    
+    sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
+    prec_y <- 1 / pow(sigma_y, 2)
+     
+}

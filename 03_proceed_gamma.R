@@ -1,8 +1,7 @@
-# THE rwMAP and rawMAP PAPER
+# The rwMAP and rawMAP Paper
 # Process and visualize gamma simulation results (from 02_run_gamma.R).
 #
 # 2026-3-7
-
 
 rm(list = ls())
 library(tidyverse)
@@ -10,7 +9,7 @@ library(latex2exp)
 library(patchwork)
 library(RColorBrewer)
 
-# setwd("/hpc/home/pw134/aim1/20251007")
+setwd("/hpc/home/pw134/aim1/20251007")
 
 # ---- (1) Reconstruct parameter settings ----
 B_values       <- c(1, 2, 3)
