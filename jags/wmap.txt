@@ -1,34 +1,33 @@
 model {
     # likelihood
-    C <- 1000
     for (i in 1:n) {
       mu[i] <- inprod(X[i,1:p], beta_trial[trial_id[i], 1:p])
-      LL[i] <- w[i] * ( 0.5 * log(prec_y) - 0.5 * log(2 * 3.14) - 0.5 * prec_y * pow(y[i] - mu[i], 2) )
-    
-      # zeros trick
-      phi[i] <- -LL[i] + C
-      zeros[i] ~ dpois(phi[i])
+      y[i] ~ dnorm(mu[i], w[i]*prec_y[trial_id[i]])
     }
     
-    # random effect
-    for(h in 1:H) {
-      for(j in 1:p) {
+    for (h in 1:H) {
+      # per-trial correction on variance parameter
+      vary[h] <- pow(sigma_y[h], 2)
+      g_dummy[h] ~ dgamma(g_shape[h], vary[h])
+      
+      # beta
+      for (j in 1:p) {
         z_b[h,j] ~ dnorm(0, 1)
         beta_trial[h,j] <- beta[j] + tau_b[j] * z_b[h,j]
       }
+      
+      # variance
+      sigma_y[h] ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
+      prec_y[h] <- 1 / pow(sigma_y[h], 2)
     }
     
-    # prior
-    for(j in 1:p) { 
+    # hyper prior
+    for (j in 1:p) {
       beta[j] ~ dnorm(0, 0.0001)
       tau_b[j] ~  dnorm(0,1/pow(0.5,2))T(0,) # half-normal: sd=0.5
     }
     
-    ## input
-    sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
-    prec_y <- 1 / pow(sigma_y, 2)
-    
-    # post pred
+    # wMAP prior: post pred
     for(j in 1:p) {
       z_b_new[j] ~ dnorm(0, 1)
       beta_new[j] <- beta[j] + tau_b[j] * z_b_new[j]

@@ -1,9 +1,9 @@
-# The rwMAP and rawMAP Paper
-# Create JAGS code
+# Dissertation Aim 1
+# jags
 #
-# 2026-3-7
+# 2026-06-08
 
-# setwd("/hpc/home/pw134/aim1/20251007")
+setwd("/hpc/home/pw134/aim1/20260615")
 
 # no borrowing ####
 cat("model {
@@ -13,7 +13,7 @@ cat("model {
       mu[i] <- inprod(X[i,1:p], beta[1:p])
     }
     # prior
-    for(j in 1:p) { beta[j] ~ dnorm(0, 0.0001) }
+    for(j in 1:p) { beta[j] ~ dnorm(0, 0.0001) } # beta[2] is treatment effect
     
     sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
     prec_y <- 1 / pow(sigma_y, 2)
@@ -27,29 +27,27 @@ cat("model {
 cat("model {
     # likelihood
     for(i in 1:n) {
-      y[i] ~ dnorm(mu[i], prec_y)
+      y[i] ~ dnorm(mu[i], prec_y[trial_id[i]])
       mu[i] <- inprod(X[i,1:p], beta_trial[trial_id[i],1:p])
     }
-    # random effect
+    
+    # trial-specific coefficients (diagonal, non-centered) + trial-specific variance
     for(h in 1:H) {
       for(j in 1:p) {
         z_b[h,j] ~ dnorm(0, 1)
         beta_trial[h,j] <- beta[j] + tau_b[j] * z_b[h,j]
       }
+      sigma_y[h] ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
+      prec_y[h] <- 1 / pow(sigma_y[h], 2)
     }
     
-    # prior
+    # priors on population coefficients and between-trial SDs
     for(j in 1:p) { 
       beta[j] ~ dnorm(0, 0.0001)
       tau_b[j] ~  dnorm(0,1/pow(0.5,2))T(0,) # half-normal: sd=0.5
     }
     
-    ## input
-    sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
-    prec_y <- 1 / pow(sigma_y, 2)
-   
-    
-    # post pred
+    # MAP prior: predictive coefficient vector for a new trial
     for(j in 1:p) {
       z_b_new[j] ~ dnorm(0, 1)
       beta_new[j] <- beta[j] + tau_b[j] * z_b_new[j]
@@ -66,52 +64,53 @@ cat("model {
     }
     
     # prior
-    ## rMAP prior for intercept
-    mix ~ dcat(prob[])
-    for(j in 1:dd){prob[j] <- rmap[1,j]}
-    beta[1] ~ dnorm(rmap[2,mix],(1/rmap[3,mix])^2)
-  
-    ## vague prior for other coefficients
-    for(j in 2:p) { beta[j] ~ dnorm(0, 0.0001)}
+    ## rMAP prior for all parameters
+    for (j in 1:(p-1)) {
+      # each coef has independent prior
+      mix[j] ~ dcat(prob[j,1:dd[j]])
+      
+      for (k in 1:dd[j]) { prob[j,k] <- rmap_w[j,k] }
+      beta[coef[j]] ~ dnorm(rmap_m[j, mix[j]], pow(1/rmap_sd[j, mix[j]], 2))
+    }
+    
+    beta[2] ~ dnorm(0, 0.0001) # beta[2] treatment effect
     
     sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
     prec_y <- 1 / pow(sigma_y, 2)
     
 }", file = "jags/rmap.txt")
 
-
 # wMAP ####
 cat("model {
     # likelihood
-    C <- 1000
     for (i in 1:n) {
       mu[i] <- inprod(X[i,1:p], beta_trial[trial_id[i], 1:p])
-      LL[i] <- w[i] * ( 0.5 * log(prec_y) - 0.5 * log(2 * 3.14) - 0.5 * prec_y * pow(y[i] - mu[i], 2) )
-    
-      # zeros trick
-      phi[i] <- -LL[i] + C
-      zeros[i] ~ dpois(phi[i])
+      y[i] ~ dnorm(mu[i], w[i]*prec_y[trial_id[i]])
     }
     
-    # random effect
-    for(h in 1:H) {
-      for(j in 1:p) {
+    for (h in 1:H) {
+      # per-trial correction on variance parameter
+      vary[h] <- pow(sigma_y[h], 2)
+      g_dummy[h] ~ dgamma(g_shape[h], vary[h])
+      
+      # beta
+      for (j in 1:p) {
         z_b[h,j] ~ dnorm(0, 1)
         beta_trial[h,j] <- beta[j] + tau_b[j] * z_b[h,j]
       }
+      
+      # variance
+      sigma_y[h] ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
+      prec_y[h] <- 1 / pow(sigma_y[h], 2)
     }
     
-    # prior
-    for(j in 1:p) { 
+    # hyper prior
+    for (j in 1:p) {
       beta[j] ~ dnorm(0, 0.0001)
       tau_b[j] ~  dnorm(0,1/pow(0.5,2))T(0,) # half-normal: sd=0.5
     }
     
-    ## input
-    sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
-    prec_y <- 1 / pow(sigma_y, 2)
-    
-    # post pred
+    # wMAP prior: post pred
     for(j in 1:p) {
       z_b_new[j] ~ dnorm(0, 1)
       beta_new[j] <- beta[j] + tau_b[j] * z_b_new[j]
@@ -128,20 +127,27 @@ cat("model {
     }
     
     # prior
-    ## rawMAP prior for intercept
-    mix_rmap ~ dcat(prob_rmap[])
-    for(j in 1:d_rmap){ prob_rmap[j] <- rmap[1,j]}
-    b0_rmap ~ dnorm(rmap[2, mix_rmap], (1/rmap[3, mix_rmap])^2)
+    ## rawMAP prior
+    for (j in 1:(p-1)) {
+      # coefficient-specific rMAP-vs-rwMAP switch
+      delta[j] ~ dbern(delta_p[j])
+      
+      # each coef has independent prior
+      ## rmap
+      mix_rmap[j] ~ dcat(prob_rmap[j, 1:dd_rmap[j]])
+      for (k in 1:dd_rmap[j]) { prob_rmap[j,k] <- rmap_w[j,k]}
+      beta_rmap[coef[j]] ~ dnorm(rmap_m[j, mix_rmap[j]], pow(1/rmap_sd[j, mix_rmap[j]], 2))
+      
+      ## rwmap
+      mix_rwmap[j] ~ dcat(prob_rwmap[j, 1:dd_rwmap[j]])
+      for (k in 1:dd_rwmap[j]) { prob_rwmap[j,k] <- rwmap_w[j,k]}
+      beta_rwmap[coef[j]] ~ dnorm(rwmap_m[j, mix_rwmap[j]], pow(1/rwmap_sd[j, mix_rwmap[j]], 2))
+      
+      
+      beta[coef[j]] <- delta[j]*beta_rmap[coef[j]] + (1-delta[j])*beta_rwmap[coef[j]]
+    }
     
-    mix_rwmap ~ dcat(prob_rwmap[])
-    for(j in 1:d_rwmap){ prob_rwmap[j] <- rwmap[1,j]}
-    b0_rwmap ~ dnorm(rwmap[2, mix_rwmap], (1/rwmap[3,mix_rwmap])^2)
-      
-    delta ~ dbern(delta_p)
-    beta[1] <- delta*b0_rmap + (1-delta)*b0_rwmap
-      
-    ## vague prior for other coefficients
-    for(j in 2:p) { beta[j] ~ dnorm(0, 0.0001)}
+    beta[2] ~ dnorm(0, 0.0001) # beta[2] treatment effect
     
     sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
     prec_y <- 1 / pow(sigma_y, 2)
@@ -170,19 +176,20 @@ cat("model {
       }
     }
     
-    ## prior
+    ## prior: cp for non-treatment coefficients
     for(j in 1:(p-1)) {
       betaEC[j] ~ dnorm(0, 0.001)
       tau_b[j] ~  dnorm(0,1/pow(0.5,2))T(0,) # half-normal: sd=0.5
       
-      beta[j] ~ dnorm(betaEC[j], tau_j[j]) # spike-and-slab on tau_j[j] 
+      beta[coef[j]] ~ dnorm(betaEC[j], tau_j[j]) # spike-and-slab on tau_j[j] 
       index[j] ~ dbern(p0) 
       tau_spike[j] ~ dnorm(K, 1000) 
       tau_slab[j] ~ dunif(Sl, Su) 
       tau_j[j] <- ifelse(index[j]==1, tau_spike[j], tau_slab[j]) 
     }
     
-    beta[p] ~ dnorm(0, 0.0001) 
+    beta[2] ~ dnorm(0, 0.0001) 
+    
     sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
     prec_y <- 1 / pow(sigma_y, 2)
     

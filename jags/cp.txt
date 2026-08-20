@@ -18,19 +18,20 @@ model {
       }
     }
     
-    ## prior
+    ## prior: cp for non-treatment coefficients
     for(j in 1:(p-1)) {
       betaEC[j] ~ dnorm(0, 0.001)
       tau_b[j] ~  dnorm(0,1/pow(0.5,2))T(0,) # half-normal: sd=0.5
       
-      beta[j] ~ dnorm(betaEC[j], tau_j[j]) # spike-and-slab on tau_j[j] 
+      beta[coef[j]] ~ dnorm(betaEC[j], tau_j[j]) # spike-and-slab on tau_j[j] 
       index[j] ~ dbern(p0) 
       tau_spike[j] ~ dnorm(K, 1000) 
       tau_slab[j] ~ dunif(Sl, Su) 
       tau_j[j] <- ifelse(index[j]==1, tau_spike[j], tau_slab[j]) 
     }
     
-    beta[p] ~ dnorm(0, 0.0001) 
+    beta[2] ~ dnorm(0, 0.0001) 
+    
     sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
     prec_y <- 1 / pow(sigma_y, 2)
     

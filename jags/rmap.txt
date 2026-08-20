@@ -6,13 +6,16 @@ model {
     }
     
     # prior
-    ## rMAP prior for intercept
-    mix ~ dcat(prob[])
-    for(j in 1:dd){prob[j] <- rmap[1,j]}
-    beta[1] ~ dnorm(rmap[2,mix],(1/rmap[3,mix])^2)
-  
-    ## vague prior for other coefficients
-    for(j in 2:p) { beta[j] ~ dnorm(0, 0.0001)}
+    ## rMAP prior for all parameters
+    for (j in 1:(p-1)) {
+      # each coef has independent prior
+      mix[j] ~ dcat(prob[j,1:dd[j]])
+      
+      for (k in 1:dd[j]) { prob[j,k] <- rmap_w[j,k] }
+      beta[coef[j]] ~ dnorm(rmap_m[j, mix[j]], pow(1/rmap_sd[j, mix[j]], 2))
+    }
+    
+    beta[2] ~ dnorm(0, 0.0001) # beta[2] treatment effect
     
     sigma_y ~ dt(0, pow(1/10,2), 1)T(0,) # approx half-cauchy(0,10)
     prec_y <- 1 / pow(sigma_y, 2)
